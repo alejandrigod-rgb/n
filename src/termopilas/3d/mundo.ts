@@ -9,7 +9,7 @@ import { Crowd, atlas } from "./crowd";
 import { NOINK } from "./ink";
 import { LIGHTS, LOOK, LightPreset, WorldLook } from "./lights";
 import { TONE, CHAR, twoTone, untone } from "./shade";
-import { cloudHD, rep, ctex, waterNear } from "./paint";
+import { cloudHD, rep, ctex } from "./paint";
 
 export type V3 = [number, number, number];
 export type Luz = "dia" | "tarde" | "batalla";
@@ -30,6 +30,8 @@ export type Estado = {
   /** 0-1: la columna de antorchas persas sube por el sendero de la montaña */
   sendero: number;
   xerxes: boolean;
+  /** se dibujan la falange y Leónidas (no cuando la cámara está entre ellos y Jerjes) */
+  griegos: boolean;
   flota: boolean;
 };
 
@@ -83,7 +85,7 @@ const persa = (v: number): Outfit => ({
 /** los Inmortales: túnicas blancas y doradas, tiara dorada */
 const inmortal = (v: number): Outfit => ({ ...persa(v), jacket: v % 2 ? "#f1e6cc" : "#e2b84a", pants: "#efe3c8", cap: "#e8c45a", shield: "#d9c27a" });
 const XERXES: Outfit = { jacket: "#5b2a86", pants: "#e8c45a", boots: "#3a2a20", hat: "crown", beard: "#1a1410", skin: SKINS[2], buttons: "#e8c45a", cape: "#a8262c" };
-export const XERXES_EN = { x: 0.5, z: 40 };
+export const XERXES_EN = { x: 0.5, z: 12.5 };
 
 /** la falange: 12 filas de ancho que llenan el paso, 6 de fondo */
 const FALANGE = (() => {
@@ -272,8 +274,11 @@ export class World {
       for (let k = 0; k < 9; k++) { const p = new THREE.Mesh(new THREE.DodecahedronGeometry(0.35 + hh(k, 50) * 0.3), mm); p.position.set(PIE + hh(k, 51) * 14, 0.25, -1.4 + hh(k, 52) * 0.8); p.castShadow = true; R.add(p); }
     }
     // ---- el mar ----
-    const wn = waterNear(); wn.colorSpace = THREE.SRGBColorSpace;
-    this.aguaMat = new THREE.MeshLambertMaterial({ color: untone("#2f86a8"), map: rep(wn, 60, 60) });
+    const olas = ctex("marTerm", 512, 512, (g, r) => {
+      g.fillStyle = "#ffffff"; g.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 160; i++) { const x = r() * 512, y = r() * 512, w = 20 + r() * 60; g.strokeStyle = `rgba(255,255,255,0)`; g.fillStyle = `rgba(${r() < 0.5 ? "190,220,235" : "120,160,190"},0.55)`; g.beginPath(); g.ellipse(x, y, w, 2 + r() * 2, 0, 0, 6.3); g.fill(); }
+    });
+    this.aguaMat = new THREE.MeshLambertMaterial({ color: untone("#2f86a8"), map: rep(olas, 220, 220) });
     this.agua = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000).rotateX(-Math.PI / 2), this.aguaMat);
     this.agua.position.set(ORILLA + 1500, -0.35, 400); this.agua.receiveShadow = true; R.add(this.agua);
     // ---- montañas lejanas, al otro lado del golfo, sin nieve y con bruma ----
@@ -297,7 +302,7 @@ export class World {
     const pAt = atlas(Array.from({ length: 12 }, (_, i) => persa(i)), LIGHT);
     const iAt = atlas(Array.from({ length: 8 }, (_, i) => inmortal(i)), LIGHT);
     const gAt = atlas(Array.from({ length: 8 }, (_, i) => hoplita(i)), LIGHT);
-    this.host = new Crowd(R, pAt, grid(PIE + 0.8, ORILLA + 4, 22, 1400, 0.78, 40).filter((q) => Math.hypot(q.x - XERXES_EN.x, q.z - XERXES_EN.z - 1) > 4.2), 1.7);
+    this.host = new Crowd(R, pAt, grid(PIE + 0.8, ORILLA + 4, 22, 1400, 0.78, 40), 1.7);
     this.hostI = new Crowd(R, iAt, grid(PIE + 0.8, ORILLA - 0.5, 10, 22, 0.8, 41), 2.1);
     this.aliados = new Crowd(R, gAt, grid(PIE + 0.8, ORILLA - 0.8, -60, -4, 1.0, 50), 2.3);
     // ---- brasas alrededor de la cámara en la batalla final ----
@@ -326,7 +331,7 @@ export class World {
     cam.layers.enable(NOINK);
     const focus = V(...c.look), dist = cam.position.distanceTo(focus);
     // sol fijo en el mundo por luz: de día alto por el mar (sureste), al atardecer bajo por el oeste (detrás del monte)
-    const az = e.luz === "tarde" ? 2.6 : e.luz === "batalla" ? 0.9 : 0.6, el = THREE.MathUtils.degToRad(L.el);
+    const az = e.luz === "tarde" ? 0.25 : e.luz === "batalla" ? 0.9 : 0.6, el = THREE.MathUtils.degToRad(L.el);
     const sunDir = V(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)).normalize();
     this.hemi.color.set(L.sky); this.hemi.groundColor.set(L.ground); this.hemi.intensity = L.hemiI;
     this.sun.color.set(L.sunCol); this.sun.intensity = L.sunI;
@@ -374,7 +379,7 @@ export class World {
     const persona = (who: string, o: Outfit, x: number, y: number, z: number, opts: Parameters<typeof bodyFront>[2], i: number, contacto = true) => {
       if (!visible(x, y + 1.1, z, 3.5)) return;
       const d = cam.position.distanceTo(this.v.set(x, y + 1.2, z));
-      if (d < 1.2) return;
+      if (d < 2.4) return;
       const [w, h, k] = tier(d), near = d < 16;
       const o2 = { ...opts, light, seed: (i * 5 + 3) % 7 + 1, blink: near ? lidAt(i) : 0 };
       if (!near) o2.expr = opts.expr === "shout" ? "shout" : "neutral";
@@ -389,7 +394,7 @@ export class World {
     const q = (v: number) => Math.round(v * 8) / 8;
 
     // la falange y Leónidas: la primera fila empuja con las lanzas; con el grito alzan las armas (primero la primera fila)
-    {
+    if (e.griegos) {
       const empuje = e.frente < FRENTE_GR + 3 ? 1 : 0;
       for (const s of FALANGE) {
         if (e.aliados < 0.5 && s.fila >= 4) continue; // solo quedan los trescientos (menos filas)
@@ -417,7 +422,7 @@ export class World {
     // la columna de antorchas por el sendero de la montaña
     if (e.sendero > 0) {
       for (let k = 0; k < 70; k++) {
-        const u = e.sendero - k * 0.012;
+        const u = e.sendero - k * 0.003;
         if (u < 0 || u > 1) continue;
         const [x, y, z] = senderoEn(u);
         const o = persa(k % 12);
