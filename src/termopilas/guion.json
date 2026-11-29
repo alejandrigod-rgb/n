@@ -1,0 +1,15 @@
+{
+  "carpeta": "termopilas",
+  "ritmoVox": 0.9,
+  "mostrar": { "cuatrocientos": "480", "ochenta": "", "trescientos": "300" },
+  "escenas": [
+    { "id": "gancho", "texto": "Siete mil contra más de cien mil." },
+    { "id": "jerjes", "texto": "Año cuatrocientos ochenta antes de Cristo. Jerjes, rey de Persia, invade Grecia." },
+    { "id": "paso", "texto": "Los griegos le esperan en las Termópilas, un paso estrechísimo entre la montaña y el mar." },
+    { "id": "pasillo", "texto": "Fíjate: en un pasillo da igual cuántos seáis. Solo pelean los de delante." },
+    { "id": "inmortales", "texto": "Dos días atacan los persas. Ni siquiera su élite, los Inmortales, consigue pasar." },
+    { "id": "sendero", "texto": "Hasta que un griego les enseña un sendero secreto por la montaña." },
+    { "id": "leonidas", "texto": "Leónidas manda a casa a casi todos y se queda con sus trescientos espartanos y unos mil aliados." },
+    { "id": "final", "texto": "Murieron todos. Pero aquel retraso dio tiempo a Grecia, y semanas después ganó en Salamina." }
+  ]
+}
