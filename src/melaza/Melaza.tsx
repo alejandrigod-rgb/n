@@ -5,15 +5,18 @@
  * (la melaza se espesó con el frío y atrapó a la gente). Voz VoxCPM de AEZ.
  */
 import React from "react";
-import { AbsoluteFill, Html5Audio, Sequence, interpolate, staticFile, useCurrentFrame } from "remotion";
+import { AbsoluteFill, Html5Audio, OffthreadVideo, Sequence, getInputProps, interpolate, staticFile, useCurrentFrame } from "remotion";
 import { C, CLAMP, F } from "../marca/tema";
 import { Pop, Respira, Sfx, Subtitulos } from "../marca/kit";
 import { IcoHuella } from "../marca/iconos";
 import { Capa3D } from "./3d/Capa3D";
-import { estadoEn, desenfoqueEn } from "./historia";
+import { estadoEn, desenfoqueEn, TOTAL_S } from "./historia";
 import { CARPETA, IDS, LINEA, TIEMPOS, FPS_VIDEO, enPalabra } from "./linea";
 
 export const DURACION_MELAZA = LINEA.total;
+/** la capa 3D se renderiza aparte a 30 fps (composición Melaza3D -> public/melaza/capa3d.mp4); con {"vivo":true} se calcula aquí */
+export const DURACION_MELAZA_3D = Math.ceil(TOTAL_S * 30);
+export const Melaza3D: React.FC = () => <Capa3D estadoEn={ESTADO} desenfoque={desenfoqueEn} />;
 const fr = (s: number) => Math.round(s * FPS_VIDEO);
 const boca = (t: number) => LINEA.aperturaBoca(Math.round(t * FPS_VIDEO));
 const ESTADO = estadoEn(boca);
@@ -26,7 +29,7 @@ const Dato: React.FC<{ desde: number; hasta?: number; texto: string; color?: str
   const sale = hasta === undefined ? 1 : interpolate(f, [hasta - 12, hasta], [1, 0], CLAMP);
   return (
     <div style={{ position: "absolute", left: 0, right: 0, top: y, display: "flex", justifyContent: "center", opacity: sale }}>
-      <Pop desde={desde}>
+      <Pop desde={desde === 0 ? -60 : desde}>
         <Respira amp={0.025}>
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
             {etiqueta && <div style={{ fontFamily: F.titulo, fontWeight: 800, fontSize: 34, letterSpacing: 4, color: C.hueso, textShadow: "0 3px 12px #000a" }}>{etiqueta}</div>}
@@ -67,7 +70,9 @@ export const Melaza: React.FC = () => {
   const iPregunta = inicio("pregunta"), firma = LINEA.total - fr(2);
   return (
     <AbsoluteFill style={{ background: "#c4d4e6" }}>
-      <Capa3D estadoEn={ESTADO} desenfoque={desenfoqueEn} />
+      {(getInputProps() as { vivo?: boolean }).vivo
+        ? <Capa3D estadoEn={ESTADO} desenfoque={desenfoqueEn} />
+        : <OffthreadVideo src={staticFile(`${CARPETA}/capa3d.mp4`)} muted />}
       {/* velo frío cuando la melaza se espesa */}
       <AbsoluteFill style={{ background: "#7fa6d6", mixBlendMode: "multiply", opacity: interpolate(f, [fr(enPalabra("frio", "espesó")) - 20, fr(enPalabra("frio", "espesó")) + 60], [0, 0.18], CLAMP) * interpolate(f, [iPregunta, iPregunta + 30], [1, 0.6], CLAMP) }} />
       <Rebobina en={inicio("tanque")} />
@@ -97,7 +102,7 @@ export const Melaza: React.FC = () => {
       {/* la pregunta que divide y la firma */}
       <Sequence from={fr(enPalabra("pregunta", "sí")) - 4} layout="none">
         <div style={{ position: "absolute", left: 0, right: 0, top: 640, display: "flex", justifyContent: "center", gap: 40 }}>
-          {[{ t: "SÍ", c: C.menta, x: C.abismo }, { t: "NO", c: C.panuelo, x: C.hueso }].map((b, k) => (
+          {[{ t: "Sí", c: C.menta, x: C.abismo }, { t: "No", c: C.panuelo, x: C.hueso }].map((b, k) => (
             <Pop key={b.t} desde={k * 8} giro={k ? 8 : -8}>
               <Respira fase={k * 1.5} amp={0.05}>
                 <div style={{ width: 230, height: 170, borderRadius: 40, background: b.c, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F.titulo, fontWeight: 800, fontSize: 92, color: b.x, boxShadow: `0 0 40px ${b.c}88` }}>{b.t}</div>

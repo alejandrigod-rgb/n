@@ -103,12 +103,26 @@ const madera = () => ctex("maderaM", 256, 256, (g, r) => {
 });
 const escarchaTex = () => ctex("escarcha", 512, 512, (g, r) => {
   g.clearRect(0, 0, 512, 512);
-  for (let i = 0; i < 260; i++) {
-    g.fillStyle = `rgba(235,245,255,${0.25 + r() * 0.5})`;
-    const x = r() * 512, y = r() * 512, s = 2 + r() * 6;
+  for (let i = 0; i < 160; i++) {
+    g.fillStyle = `rgba(235,245,255,${0.15 + r() * 0.3})`;
+    const x = r() * 512, y = r() * 512, s = 1 + r() * 2.5;
     g.beginPath(); g.moveTo(x - s, y); g.lineTo(x + s, y); g.moveTo(x, y - s); g.lineTo(x, y + s);
     g.strokeStyle = g.fillStyle; g.lineWidth = 1.4; g.stroke();
   }
+});
+
+/** la melaza: marrón casi negro con vetas ámbar que bajan y un brillo cerca de la cresta (v = 0 detrás, 1 en el pie) */
+const melazaTex = () => ctex("melazaOla", 512, 512, (g, r) => {
+  const gr = g.createLinearGradient(0, 0, 0, 512);
+  gr.addColorStop(0, "#3a1806"); gr.addColorStop(0.35, "#4a2008"); gr.addColorStop(0.45, "#8a4614"); gr.addColorStop(0.52, "#4f230a");
+  gr.addColorStop(0.75, "#3a1806"); gr.addColorStop(1, "#2a1104");
+  g.fillStyle = gr; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 70; i++) {
+    const x = r() * 512, w = 2 + r() * 6, y0 = r() * 512, len = 80 + r() * 300;
+    g.fillStyle = `rgba(${150 + r() * 60},${80 + r() * 40},${30 + r() * 20},${0.25 + r() * 0.35})`;
+    g.beginPath(); g.ellipse(x, y0, w, len / 2, 0, 0, 7); g.fill();
+  }
+  for (let i = 0; i < 40; i++) { g.fillStyle = "rgba(255,220,170,0.25)"; g.beginPath(); g.ellipse(r() * 512, 215 + r() * 40, 6 + r() * 20, 2 + r() * 3, 0, 0, 7); g.fill(); }
 });
 
 // ---------------- Nyxar: sprites del canal como tarjeta iluminada ----------------
@@ -142,6 +156,8 @@ type Persona = { i: number; x: number; z: number; dir: number; vel: number; fase
 const GENTE: Persona[] = Array.from({ length: 22 }, (_, i) => ({
   i, x: -70 + hh(i, 1) * 140, z: 1.5 + hh(i, 2) * 9.5, dir: hh(i, 3) > 0.5 ? 1 : -1, vel: 0.9 + hh(i, 4) * 0.6, fase: hh(i, 5),
 }));
+const HUYEN: [number, number][] = [[22, 0.6], [25, 2.4], [27.5, 4.2], [19, 3.2], [16, 1.0]];
+const ATRAPADOS: [number, number][] = [[18.5, 1.2], [14.5, 3.2], [11, 0.4], [20.5, 4.2], [8.5, 4.6], [16.5, 5.4], [5.5, 2.0]];
 const tier = (d: number): [number, number, number] => d < 4 ? [1080, 1800, 1.8] : d < 12 ? [480, 800, 0.8] : [240, 400, 0.4];
 const q = (v: number, n = 12) => Math.round(v * n) / n;
 
@@ -155,8 +171,9 @@ const perfil = (h: number, lomo: number): [number, number][] => [
 /** radio del frente y altura de la cresta s segundos después de reventar (~15 m/s al principio, frena al extenderse) */
 export const frenteOla = (s: number) => {
   const r = R_TANQUE + 40 * (1 - Math.exp(-s / 2.7));
-  const h = Math.max(0.6, 11.5 * Math.exp(-s / 1.6) + 7.2 * Math.exp(-s / 4.5) * (s > 0 ? 1 : 0) - 0.5);
-  return { r, h: Math.min(h, H_TANQUE * 0.92) };
+  // sale casi a la altura del tanque, se queda en ~9,5 m mientras cruza la calle y luego se aplana
+  const h = s < 0.5 ? 14 - 4.5 * (s / 0.5) : Math.max(0.8, 9.5 - Math.max(0, s - 3) * 1.6);
+  return { r, h };
 };
 
 export class World {
@@ -175,7 +192,7 @@ export class World {
   private techo: THREE.Mesh;
   private olaGeo: THREE.BufferGeometry; private ola: THREE.Mesh;
   private charco: THREE.Mesh; private escarcha: THREE.Mesh;
-  private melazaMat: THREE.MeshPhongMaterial;
+  private melazaMat: THREE.MeshPhongMaterial; private melazaTex: THREE.CanvasTexture;
   private frustum = new THREE.Frustum(); private m4 = new THREE.Matrix4(); private sph = new THREE.Sphere(); private v = new THREE.Vector3();
 
   constructor(nyx: Record<string, THREE.Texture>) {
@@ -276,7 +293,7 @@ export class World {
     agua.receiveShadow = true; R.add(agua);
 
     // ---- el tanque: paneles verticales que pueden salir volando ----
-    const gris = chapaTex("#8f9cab", "#5d6876"), marron = chapaTex("#6b3e22", "#3f2212");
+    const gris = chapaTex("#8f9cab", "#5d6876"), marron = chapaTex("#4e2c18", "#2c170b");
     for (let k = 0; k < N_PANEL; k++) {
       const a0 = (k / N_PANEL) * Math.PI * 2, a1 = ((k + 1) / N_PANEL) * Math.PI * 2;
       const g = new THREE.CylinderGeometry(R_TANQUE, R_TANQUE, H_TANQUE, 4, 1, true, a0, a1 - a0);
@@ -284,7 +301,7 @@ export class World {
       const am = (a0 + a1) / 2, cx = Math.sin(am) * R_TANQUE, cz = Math.cos(am) * R_TANQUE;
       g.translate(-cx, H_TANQUE / 2, -cz);
       const uv = g.attributes.uv as THREE.BufferAttribute;
-      for (let j = 0; j < uv.count; j++) uv.setXY(j, uv.getX(j) * 1.6, uv.getY(j) * 4);
+      for (let j = 0; j < uv.count; j++) uv.setXY(j, uv.getX(j) * 1.0, uv.getY(j) * 1.4);
       const mat = twoTone(new THREE.MeshLambertMaterial({ map: rep(gris, 1, 1), side: THREE.DoubleSide }));
       (mat.userData as { gris: THREE.Texture; marron: THREE.Texture }).gris = mat.map!;
       (mat.userData as { gris: THREE.Texture; marron: THREE.Texture }).marron = rep(marron, 1, 1);
@@ -296,14 +313,15 @@ export class World {
     const gt = goterasTex();
     const goG = new THREE.CylinderGeometry(R_TANQUE + 0.04, R_TANQUE + 0.04, H_TANQUE, 64, 1, true);
     goG.translate(TANQUE[0], H_TANQUE / 2, TANQUE[2]);
-    this.goteras = new THREE.Mesh(goG, new THREE.MeshLambertMaterial({ map: rep(gt, 5, 1), transparent: true, depthWrite: false }));
+    this.goteras = new THREE.Mesh(goG, new THREE.MeshLambertMaterial({ map: rep(gt, 14, 1), transparent: true, depthWrite: false }));
     this.goteras.layers.set(NOINK); R.add(this.goteras);
     const tg = new THREE.ConeGeometry(R_TANQUE + 0.3, 2.4, 48, 1); tg.translate(TANQUE[0], H_TANQUE + 1.2, TANQUE[2]);
     this.techo = new THREE.Mesh(tg, twoTone(new THREE.MeshLambertMaterial({ color: "#7d8996" })));
     this.techo.castShadow = true; R.add(this.techo);
 
     // ---- la melaza: ola (malla que se rehace cada fotograma), charco y escarcha ----
-    this.melazaMat = twoTone(new THREE.MeshPhongMaterial({ color: "#4a2410", specular: "#d79a5c", shininess: 70, side: THREE.DoubleSide }), 0.3);
+    this.melazaTex = melazaTex(); this.melazaTex.wrapS = this.melazaTex.wrapT = THREE.RepeatWrapping;
+    this.melazaMat = new THREE.MeshPhongMaterial({ color: "#8a8a8a", map: this.melazaTex, emissive: "#140802", specular: "#6a4a30", shininess: 40, side: THREE.DoubleSide });
     this.olaGeo = new THREE.BufferGeometry();
     this.olaGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(NA * NP * 3), 3));
     const idx: number[] = [];
@@ -312,6 +330,9 @@ export class World {
       idx.push(i0, i1, i1 + 1, i0, i1 + 1, i0 + 1);
     }
     this.olaGeo.setIndex(idx);
+    const uvs = new Float32Array(NA * NP * 2);
+    for (let a = 0; a < NA; a++) for (let p = 0; p < NP; p++) { uvs[(a * NP + p) * 2] = (a / (NA - 1)) * 30; uvs[(a * NP + p) * 2 + 1] = p / (NP - 1); }
+    this.olaGeo.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
     this.ola = new THREE.Mesh(this.olaGeo, this.melazaMat);
     this.ola.frustumCulled = false; this.ola.castShadow = true; this.ola.receiveShadow = true; this.ola.visible = false;
     R.add(this.ola);
@@ -379,13 +400,14 @@ export class World {
       const delante = Math.cos(am); // 1 = hacia la calle
       if (e.ola > 0) {
         const s = e.ola, vuela = delante > -0.2;
-        const v0 = vuela ? 9 + 7 * (delante + 0.2) : 1.5;
+        const v0 = vuela ? 6 + 6 * (delante + 0.2) : 1.0;
         const dx = Math.sin(am), dz = Math.cos(am);
-        const d = v0 * (1 - Math.exp(-s / 0.9)) * 1.1;
-        const y = vuela ? Math.max(-H_TANQUE * 0.35, 4 * s - 9.8 * s * s * 0.25) * (1 - smooth(s / 2.5)) - smooth(s / 2) * H_TANQUE * 0.32 : 0;
-        p.m.position.set(TANQUE[0] + cx + dx * d, TANQUE[1] + Math.max(y, -H_TANQUE * 0.4), TANQUE[2] + cz + dz * d);
-        p.m.rotation.set(vuela ? -dz * Math.min(1.35, s * 1.1) * (0.6 + hh(am * 7) * 0.6) : -dz * 0.15,
-          vuela ? (hh(am * 3) - 0.5) * s * 0.8 : 0, vuela ? dx * Math.min(1.35, s * 1.1) * (0.6 + hh(am * 5) * 0.6) : dx * 0.15);
+        const d = v0 * (1 - Math.exp(-s / 0.7));
+        // la placa vuela un poco y cae tumbada sobre la melaza (gira sobre su borde de abajo)
+        const giro = vuela ? Math.min(1.52, s * 1.3) : 0.12;
+        const salto = vuela ? Math.max(0, 3.2 * s - 6 * s * s) : 0;
+        p.m.position.set(TANQUE[0] + cx + dx * d, TANQUE[1] + salto, TANQUE[2] + cz + dz * d);
+        p.m.rotation.set(-dz * giro, 0, dx * giro);
       } else {
         const tiembla = e.grietas * 0.05 * Math.sin(t * 61 + am * 9);
         // las placas se abomban hacia fuera antes de reventar
@@ -394,10 +416,10 @@ export class World {
         p.m.rotation.set(0, 0, 0);
       }
     }
-    this.techo.visible = true;
+    this.techo.visible = e.ola < 1.1;
     if (e.ola > 0) {
       const s = e.ola;
-      this.techo.position.set(0, -smooth(s / 1.4) * (H_TANQUE + 0.6), smooth(s / 1.4) * 3);
+      this.techo.position.set(0, -smooth(s / 1.4) * (H_TANQUE + 4), smooth(s / 1.4) * 3);
       this.techo.rotation.set(smooth(s / 1.4) * 0.35, 0, smooth(s / 1.4) * -0.2);
     } else { this.techo.position.set(0, 0, 0); this.techo.rotation.set(0, 0, 0); }
     const gm = this.goteras.material as THREE.MeshLambertMaterial;
@@ -422,6 +444,7 @@ export class World {
       }
       this.olaGeo.attributes.position.needsUpdate = true;
       this.olaGeo.computeVertexNormals();
+      this.melazaTex.offset.set(Math.sin(e.ola * 0.7) * 0.05, -e.ola * 0.35 * (1 - fr));
       this.ola.visible = true;
       const rc = Math.max(0.5, r - lomo * 0.5);
       this.charco.visible = true; this.charco.scale.set(rc * 1.02, 1, rc); this.charco.position.set(TANQUE[0], 0.5, TANQUE[2]);
@@ -432,11 +455,11 @@ export class World {
         this.charco.position.y = 0.5 + 0.25 * fin;
       }
       const em = this.escarcha.material as THREE.MeshBasicMaterial;
-      em.opacity = 0.55 * e.frio; this.escarcha.visible = e.frio > 0.01;
+      em.opacity = 0.4 * e.frio; this.escarcha.visible = e.frio > 0.01;
       this.escarcha.scale.copy(this.charco.scale); this.escarcha.position.set(TANQUE[0], this.charco.position.y + 0.03, TANQUE[2]);
     } else { this.ola.visible = false; this.charco.visible = false; this.escarcha.visible = false; }
     // la melaza se vuelve más mate y oscura al enfriarse
-    this.melazaMat.shininess = 70 - 45 * fr; this.melazaMat.specular.set(fr > 0.5 ? "#9a8a80" : "#d79a5c");
+    this.melazaMat.shininess = 40 - 20 * fr; this.melazaMat.specular.set(fr > 0.5 ? "#504840" : "#6a4a30");
 
     // ---- gente ----
     const right = V(0, 0, 0).setFromMatrixColumn(cam.matrixWorld, 0);
@@ -462,9 +485,10 @@ export class World {
         // atrapados: quietos, la melaza les llega por la cintura
         x = g.x; modo = "stand"; lado = false; expr = g.i % 3 ? "pained" : "nervous";
         const dc = Math.hypot(x - TANQUE[0], z - TANQUE[2]);
-        hundido = dc < frenteOla(e.ola).r + 1 ? 0.45 + hh(g.i, 6) * 0.15 : 0;
+        hundido = dc < frenteOla(e.ola).r + 1 ? 0.1 : 0;
       }
       if (!this.frustum.intersectsSphere(this.sph.set(this.v.set(x, 1, z), 2))) continue;
+      if (Math.hypot(cam.position.x - x, cam.position.z - z) < 5) continue;
       const d = cam.position.distanceTo(this.v.set(x, 1.2, z));
       const [w, h, k] = tier(d);
       const fase = q((g.fase + tl * g.vel * 1.1) % 1);
@@ -481,6 +505,26 @@ export class World {
       a.mesh.scale.set(mirror ? -1 : 1, 1, 1);
       usados.push(a);
       if (hundido === 0) ponFx("blob|contact", x, 0.03, z, 0.6, 0.45, (p) => fxContact(p, "#3a3550"));
+    }
+    // grupos puestos a mano delante de las cámaras: los que corren delante de la ola y los atrapados hasta la cintura
+    const extra: { x: number; z: number; y: number; i: number; expr: Expr; mode: "march" | "stand"; fase: number }[] = [];
+    if (e.gente === "huye" && e.ola > 0) for (const [k, [x0, z0]] of HUYEN.entries())
+      extra.push({ x: x0 + 3.2 * e.ola, z: z0, y: 0, i: 10 + k, expr: "shock", mode: "march", fase: q((t * 2.2 + k * 0.23) % 1) });
+    if (e.gente === "atrapada") for (const [k, [x0, z0]] of ATRAPADOS.entries())
+      extra.push({ x: x0, z: z0, y: -0.15, i: 3 + k, expr: k % 2 ? "pained" : "nervous", mode: "stand", fase: 0 });
+    for (const g of extra) {
+      if (!this.frustum.intersectsSphere(this.sph.set(this.v.set(g.x, 1, g.z), 2))) continue;
+      if (Math.hypot(cam.position.x - g.x, cam.position.z - g.z) < 3.5) continue;
+      const d = cam.position.distanceTo(this.v.set(g.x, 1.2, g.z));
+      const [w, h, k] = tier(d);
+      const fo = { phase: g.fase, expr: g.expr, mode: g.mode, seed: (g.i % 7) + 1, blink: false, wave: g.mode === "stand" ? 1 : undefined };
+      const a = this.actor(ai++);
+      a.tex = null;
+      a.r = this.pool.req(`X|p${g.i % 8}|${JSON.stringify(fo)}`, w, h, k, (p) => bodyFront(p, ROPA[g.i % 8], fo));
+      a.mesh.visible = true; a.mesh.position.set(g.x, g.y, g.z);
+      a.mesh.rotation.set(0, Math.atan2(cam.position.x - g.x, cam.position.z - g.z), 0); a.mesh.scale.set(1, 1, 1);
+      usados.push(a);
+      if (g.y === 0) ponFx("blob|contact", g.x, 0.03, g.z, 0.6, 0.45, (p) => fxContact(p, "#3a3550"));
     }
     for (let i = ai; i < this.actors.length; i++) this.actors[i].mesh.visible = false;
 

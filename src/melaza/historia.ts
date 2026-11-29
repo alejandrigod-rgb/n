@@ -26,85 +26,92 @@ const sacudida = (t: number, golpes: number[], k = 1) => {
   return s;
 };
 
+/** punto en el suelo delante de la cámara (d metros hacia donde mira, lado metros a la derecha): Nyxar siempre en cuadro */
+const delante = (c: Llave, d: number, lado: number): V3 => {
+  let fx = c.look[0] - c.pos[0], fz = c.look[2] - c.pos[2];
+  const n = Math.hypot(fx, fz) || 1; fx /= n; fz /= n;
+  return [c.pos[0] + fx * d - fz * lado, 0, c.pos[2] + fz * d + fx * lado];
+};
+
 // ---------------- momentos clave ----------------
 const T_REVIENTA = enPalabra("revienta", "reventó.");
 const T_MARRON = enPalabra("fugas", "marrón,");
 const T_ESPESO = enPalabra("frio", "espesó");
 /** segundos de ola "virtual" del gancho (la ola ya en marcha, congelada casi) */
 const olaEn = (t: number) => {
-  if (t < S0.tanque) return 1.15 + (t - S0.gancho) * 0.18;
+  if (t < S0.tanque) return 1.5 + (t - S0.gancho) * 0.15;
   return t >= T_REVIENTA ? t - T_REVIENTA : -1;
 };
 
 // ---------------- planos ----------------
-type Plano = { id: IdEscena; cam: (t: number) => Llave; nyx?: (t: number) => { pos: V3; expr: ExprNyxar; escala?: number } | null; dof: number };
+type Plano = { id: IdEscena; cam: (t: number) => Llave; nyx?: (t: number, c: Llave) => { pos: V3; expr: ExprNyxar; escala?: number } | null; dof: number };
 const PLANOS: Plano[] = [
   { // el dato en el fotograma 0: la ola ya encima de la calle y Nyxar con los brazos arriba
     id: "gancho", dof: 0.9,
     cam: (t) => camara([
-      { t: S0.gancho, pos: [16, 1.3, 9.5], look: [2, 6.5, -6], fov: 50 },
-      { t: fin("gancho"), pos: [15, 1.25, 8.2], look: [2, 6.8, -6], fov: 46 },
+      { t: S0.gancho, pos: [40, 1.7, 2.5], look: [8, 5, -6], fov: 54 },
+      { t: fin("gancho"), pos: [38.5, 1.65, 2.2], look: [8, 5.2, -6], fov: 50 },
     ], t),
-    nyx: () => ({ pos: [12.2, 0, 6.2], expr: "sorprendido", escala: 1.05 }),
+    nyx: (_t, c) => ({ pos: delante(c, 4.6, -0.7), expr: "sorprendido", escala: 1.05 }),
   },
   { // Boston 1919: el muelle, la calle y el tanque gris con sus goteras
     id: "tanque", dof: 0,
     cam: (t) => camara([
-      { t: S0.tanque, pos: [-38, 30, -64], look: [0, 6, -16], fov: 42 },
-      { t: enPalabra("tanque", "tanque"), pos: [-30, 15, 24], look: [0, 8, -16], fov: 40 },
-      { t: fin("tanque"), pos: [-16, 6, 26], look: [0, 8, -16], fov: 40 },
+      { t: S0.tanque, pos: [-10, 40, -95], look: [0, 6, -16], fov: 55 },
+      { t: enPalabra("tanque", "tanque"), pos: [-45, 16, 2], look: [0, 7, -16], fov: 50 },
+      { t: fin("tanque"), pos: [-48, 2.2, 4], look: [0, 7, -16], fov: 55 },
     ], t),
-    nyx: (t) => (t > enPalabra("tanque", "tanque") ? { pos: [-9, 0, 16.5], expr: "normal", escala: 1 } : null),
+    nyx: (t, c) => (t > enPalabra("tanque", "tanque") ? { pos: delante(c, 5, 1.0), expr: "normal", escala: 1 } : null),
   },
   { // primer plano de las goteras; "marrón": lo pintan entero
     id: "fugas", dof: 0.6,
     cam: (t) => camara([
-      { t: S0.fugas, pos: [4.5, 2.1, 2.5], look: [0.5, 4.2, -4.5], fov: 44 },
-      { t: T_MARRON - 0.4, pos: [3.4, 2.6, 0.8], look: [0.2, 4.6, -4.5], fov: 42 },
-      { t: fin("fugas"), pos: [9, 4, 9], look: [0, 6.5, -10], fov: 44 },
+      { t: S0.fugas, pos: [9, 1.7, 4.5], look: [0.5, 4.5, -4.5], fov: 52 },
+      { t: T_MARRON - 0.4, pos: [8, 1.7, 3.6], look: [0.2, 4.8, -4.5], fov: 50 },
+      { t: fin("fugas"), pos: [9, 3.5, 4], look: [0, 6.5, -10], fov: 48 },
     ], t),
-    nyx: (t) => (t < T_MARRON - 0.6 ? { pos: [3.4, 0, -1.3], expr: "pensativo", escala: 0.9 } : { pos: [5.5, 0, 2], expr: "enfadado", escala: 0.95 }),
+    nyx: (t, c) => ({ pos: delante(c, 6, 0.8), expr: t < T_MARRON - 0.6 ? "pensativo" : "enfadado", escala: 1 }),
   },
   { // el acero fino, las placas se abomban y revienta
     id: "revienta", dof: 0.5,
     cam: (t) => camara([
-      { t: S0.revienta, pos: [12, 2.2, 10], look: [0, 7, -10], fov: 46 },
-      { t: T_REVIENTA - 0.05, pos: [9, 2, 5], look: [0, 6, -6], fov: 40 },
-      { t: T_REVIENTA + 0.35, pos: [14, 3, 10], look: [0, 6, -8], fov: 50 },
-      { t: fin("revienta"), pos: [18, 3.2, 12], look: [0, 6, -6], fov: 52 },
+      { t: S0.revienta, pos: [17, 1.8, 5], look: [0, 6, -12], fov: 52 },
+      { t: T_REVIENTA - 0.05, pos: [15, 1.8, 4], look: [0, 6, -12], fov: 48 },
+      { t: T_REVIENTA + 0.35, pos: [26, 2.4, 5], look: [2, 6, -10], fov: 54 },
+      { t: fin("revienta"), pos: [34, 2.6, 4], look: [6, 5.5, -8], fov: 56 },
     ], t),
-    nyx: (t) => ({ pos: [11.5, 0, 6.5], expr: t < T_REVIENTA - 0.1 ? "pensativo" : "sorprendido", escala: 1 }),
+    nyx: (t, c) => ({ pos: delante(c, 4.5, -1.0), expr: t < T_REVIENTA - 0.1 ? "pensativo" : "sorprendido", escala: 1 }),
   },
   { // la ola baja por la calle hacia la cámara y la gente corre
     id: "ola", dof: 0.3,
     cam: (t) => camara([
-      { t: S0.ola, pos: [38, 2.4, 6], look: [4, 5, -4], fov: 48 },
-      { t: enPalabra("ola", "ocho"), pos: [44, 3.2, 7], look: [10, 4.5, -2], fov: 46 },
-      { t: fin("ola"), pos: [52, 6, 8], look: [16, 3, 0], fov: 46 },
+      { t: S0.ola, pos: [52, 2.2, 2.6], look: [22, 4, -5], fov: 54 },
+      { t: enPalabra("ola", "ocho"), pos: [56, 2.6, 2.4], look: [26, 4.2, -4], fov: 50 },
+      { t: fin("ola"), pos: [62, 2.8, 3], look: [30, 3.5, -3], fov: 50 },
     ], t),
-    nyx: (t) => ({ pos: [46.5 + (t - S0.ola) * 1.2, 0, 3.2], expr: "sorprendido", escala: 1 }),
+    nyx: (_t, c) => ({ pos: delante(c, 5.5, 0.6), expr: "sorprendido", escala: 1 }),
   },
   { // la melaza se enfría y atrapa a la gente; Nyxar a salvo encima del tren elevado
     id: "frio", dof: 0.2,
     cam: (t) => camara([
-      { t: S0.frio, pos: [26, 16, 26], look: [6, 0, 0], fov: 44 },
-      { t: fin("frio"), pos: [20, 11, 20], look: [8, 1, 2], fov: 42 },
+      { t: S0.frio, pos: [26, 2.6, -2.5], look: [13, 4, 6], fov: 54 },
+      { t: fin("frio"), pos: [24.5, 2.8, -1.8], look: [13, 4.2, 6], fov: 50 },
     ], t),
-    nyx: (t) => ({ pos: [15, 6.1, 8], expr: t < T_ESPESO ? "pensativo" : "triste", escala: 1 }),
+    nyx: (t) => ({ pos: [16, 6.1, 7.5], expr: t < T_ESPESO ? "pensativo" : "triste", escala: 1 }),
   },
   { // silencio: plano alto y quieto que se aleja
     id: "victimas", dof: 0,
     cam: (t) => camara([
-      { t: S0.victimas, pos: [22, 22, 40], look: [2, 0, -6], fov: 40 },
-      { t: fin("victimas"), pos: [26, 28, 50], look: [2, 0, -6], fov: 40 },
+      { t: S0.victimas, pos: [30, 24, -22], look: [4, 0, 2], fov: 50 },
+      { t: fin("victimas"), pos: [36, 30, -32], look: [4, 0, 2], fov: 50 },
     ], t),
     nyx: () => ({ pos: [15, 6.1, 8], expr: "triste", escala: 1 }),
   },
   { // la pregunta, de cerca, con la calle inundada detrás
     id: "pregunta", dof: 0.8,
     cam: (t) => camara([
-      { t: S0.pregunta, pos: [15.8, 7.4, 12.8], look: [14.6, 6.9, 7.5], fov: 40 },
-      { t: fin("pregunta"), pos: [15.5, 7.3, 11.6], look: [14.7, 7.0, 7.5], fov: 38 },
+      { t: S0.pregunta, pos: [16.2, 7.5, 13.2], look: [14.8, 7.0, 7.5], fov: 46 },
+      { t: fin("pregunta"), pos: [15.8, 7.4, 12.2], look: [14.9, 7.0, 7.5], fov: 44 },
     ], t),
     nyx: (t) => ({ pos: [15, 6.1, 8], expr: t > TOTAL_S - 2.2 ? "feliz" : "normal", escala: 1 }),
   },
@@ -138,7 +145,7 @@ export const estadoEn = (boca: (t: number) => number) => (t: number): Estado => 
   const frio = t >= S0.frio ? ss((t - T_ESPESO + 0.5) / 1.6) : 0;
   const gente = p.id === "gancho" || p.id === "ola" || p.id === "revienta" ? (ola > 0 ? "huye" : "pasea")
     : p.id === "frio" || p.id === "victimas" || p.id === "pregunta" ? "atrapada" : p.id === "tanque" ? "pasea" : "pasea";
-  const n = p.nyx?.(t) ?? null;
+  const n = p.nyx?.(t, c) ?? null;
   return {
     cam, pintura, ola: p.id === "frio" || p.id === "victimas" || p.id === "pregunta" ? Math.max(ola, 9) : ola, grietas, frio, gente,
     nyxar: n ? { pos: n.pos, expr: n.expr, escala: n.escala ?? 1, boca: boca(t) > 0.25, ojos: !parpadea(t) } : null,

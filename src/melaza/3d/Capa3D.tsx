@@ -21,6 +21,7 @@ const makeBloom = () => {
   return b;
 };
 const fwd = new THREE.Vector3(), fpt = new THREE.Vector3();
+const MSAA = (getInputProps() as { msaa?: number }).msaa ?? 2;
 
 type Props = { estadoEn: (t: number) => Estado; desenfoque: (t: number) => number };
 
@@ -44,7 +45,7 @@ const Inner: React.FC<Props & { kit: Record<string, THREE.Texture> }> = ({ estad
   }), [camera, scene]);
   useEffect(() => () => fx.ink.dispose(), [fx]);
   const post = useMemo(() => (
-    <EffectComposer multisampling={4}>
+    <EffectComposer multisampling={MSAA}>
       <primitive object={fx.ink} dispose={null} />
       <primitive object={fx.lens.pre} dispose={null} />
       <primitive object={fx.lens.main} dispose={null} />
