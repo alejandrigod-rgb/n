@@ -1,0 +1,45 @@
+{
+  "carpeta": "melaza",
+  "ritmoVox": 0.9,
+  "mostrar": {
+    "mil": "",
+    "novecientos": "",
+    "diecinueve.": "1919.",
+    "quince": "15",
+    "veintiuna": "21"
+  },
+  "escenas": [
+    {
+      "id": "gancho",
+      "texto": "Una ola de melaza arrasó Boston."
+    },
+    {
+      "id": "tanque",
+      "texto": "Enero de mil novecientos diecinueve. Junto al puerto había un tanque de quince metros, lleno de melaza."
+    },
+    {
+      "id": "fugas",
+      "texto": "Goteaba desde el primer día. ¿La solución de la empresa? Pintarlo de marrón, para que no se vieran las fugas."
+    },
+    {
+      "id": "revienta",
+      "texto": "Su acero tenía la mitad del grosor necesario. Y a mediodía, reventó."
+    },
+    {
+      "id": "ola",
+      "texto": "Casi nueve millones de litros. Una ola de hasta ocho metros, a más de cincuenta kilómetros por hora."
+    },
+    {
+      "id": "frio",
+      "texto": "Y lo peor vino después: con el frío de enero, la melaza se espesó como pegamento y atrapó a la gente."
+    },
+    {
+      "id": "victimas",
+      "texto": "Murieron veintiuna personas."
+    },
+    {
+      "id": "pregunta",
+      "texto": "¿Conocías esta historia? Sí o no, en los comentarios."
+    }
+  ]
+}

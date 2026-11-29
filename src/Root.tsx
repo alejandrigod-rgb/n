@@ -1,4 +1,5 @@
 import { Composition } from "remotion";
+import { Melaza, DURACION_MELAZA } from "./melaza/Melaza";
 import { Celulas, DURACION_CELULAS } from "./celulas/Celulas";
 import { HelloWorld } from "./HelloWorld";
 import { DURACION_TOTAL } from "./pirateria/linea";
@@ -119,6 +120,7 @@ export const RemotionRoot: React.FC = () => {
         height={1080}
         defaultProps={{ titulo: "¡Hola, Remotion!" }}
       />
+      <Composition id="Melaza" component={Melaza} durationInFrames={DURACION_MELAZA} fps={60} width={1080} height={1920} />
     </>
   );
 };
